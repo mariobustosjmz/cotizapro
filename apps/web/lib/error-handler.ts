@@ -7,6 +7,7 @@
 
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import { asErrorLike } from "@/lib/errors/error-like"
 
 /**
  * Custom API Error Class
@@ -162,7 +163,7 @@ export function validationErrorResponse(zodError: z.ZodError): NextResponse {
  * Handle API errors and return safe response
  * Logs full error details internally, returns safe message to client
  */
-export function handleApiError(error: any, context?: string): NextResponse {
+export function handleApiError(error: unknown, context?: string): NextResponse {
   // Log full error details internally
   if (error instanceof ApiError) {
     console.error(`[${error.statusCode}] ${context || "API Error"}`, {
@@ -181,11 +182,13 @@ export function handleApiError(error: any, context?: string): NextResponse {
     )
   }
 
+  const e = asErrorLike(error)
+
   // Handle Supabase errors
-  if (error?.code === "PGRST116") {
+  if (e.code === "PGRST116") {
     console.error(`[404] ${context || "Not Found"}`, {
-      internalMessage: error.message,
-      code: error.code,
+      internalMessage: e.message,
+      code: e.code,
     })
     return NextResponse.json(
       { error: "Resource not found." },
@@ -193,11 +196,11 @@ export function handleApiError(error: any, context?: string): NextResponse {
     )
   }
 
-  if (error?.code === "23505") {
+  if (e.code === "23505") {
     // Unique constraint violation
     console.error(`[409] ${context || "Conflict"}`, {
-      internalMessage: error.message,
-      code: error.code,
+      internalMessage: e.message,
+      code: e.code,
     })
     return NextResponse.json(
       { error: "This resource already exists." },
@@ -209,9 +212,9 @@ export function handleApiError(error: any, context?: string): NextResponse {
   console.error(
     `[500] ${context || "Unhandled Error"}`,
     {
-      message: error?.message,
-      code: error?.code,
-      stack: error?.stack,
+      message: e.message,
+      code: e.code,
+      stack: e.stack,
     },
     error instanceof Error ? error : JSON.stringify(error)
   )
@@ -228,7 +231,7 @@ export function handleApiError(error: any, context?: string): NextResponse {
  * Returns early if validation fails
  */
 export function validateRequired(
-  data: Record<string, any>,
+  data: Record<string, unknown>,
   requiredFields: string[]
 ): ApiError | null {
   for (const field of requiredFields) {
@@ -242,7 +245,7 @@ export function validateRequired(
 /**
  * Type guard for ApiError
  */
-export function isApiError(error: any): error is ApiError {
+export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
 }
 

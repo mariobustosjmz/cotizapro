@@ -4,6 +4,7 @@ import Stripe from 'stripe'
 import { stripe } from '@/lib/stripe/index'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { planFromPriceIds } from '@/lib/stripe/helpers'
+import type { StripeChargeObject, StripeInvoiceObject } from '@/lib/billing/stripe-webhook-objects'
 
 export async function POST(req: Request) {
   const body = await req.text()
@@ -100,7 +101,7 @@ export async function POST(req: Request) {
       }
 
       case 'invoice.paid': {
-        const invoiceObj = event.data.object as Record<string, any>
+        const invoiceObj = event.data.object as unknown as StripeInvoiceObject
         const customerId = invoiceObj.customer as string
 
         // Get organization for metadata
@@ -147,7 +148,7 @@ export async function POST(req: Request) {
       }
 
       case 'invoice.payment_failed': {
-        const invoiceObj = event.data.object as Record<string, any>
+        const invoiceObj = event.data.object as unknown as StripeInvoiceObject
         const customerId = invoiceObj.customer as string
 
         // Update organization subscription status
@@ -195,7 +196,7 @@ export async function POST(req: Request) {
       }
 
       case 'charge.refunded': {
-        const chargeObj = event.data.object as Record<string, any>
+        const chargeObj = event.data.object as unknown as StripeChargeObject
         const customerId = chargeObj.customer as string
 
         // Get organization

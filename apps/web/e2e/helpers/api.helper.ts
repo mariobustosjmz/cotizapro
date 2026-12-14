@@ -25,7 +25,7 @@ export class ApiHelper {
     return response.json()
   }
 
-  async createClient(clientData: any) {
+  async createClient(clientData: Readonly<Record<string, unknown>>) {
     const response = await this.page.request.post('/api/clients', {
       data: clientData,
     })
@@ -35,7 +35,7 @@ export class ApiHelper {
     return response.json()
   }
 
-  async updateClient(clientId: string, clientData: any) {
+  async updateClient(clientId: string, clientData: Readonly<Record<string, unknown>>) {
     const response = await this.page.request.patch(`/api/clients/${clientId}`, {
       data: clientData,
     })
@@ -58,7 +58,7 @@ export class ApiHelper {
     return response.json()
   }
 
-  async createQuote(quoteData: any) {
+  async createQuote(quoteData: Readonly<Record<string, unknown>>) {
     const response = await this.page.request.post('/api/quotes', {
       data: quoteData,
     })
@@ -76,7 +76,7 @@ export class ApiHelper {
     return response.json()
   }
 
-  async createReminder(reminderData: any) {
+  async createReminder(reminderData: Readonly<Record<string, unknown>>) {
     const response = await this.page.request.post('/api/reminders', {
       data: reminderData,
     })
@@ -87,7 +87,8 @@ export class ApiHelper {
   }
 
   async verifyAccessDenied(method: string, endpoint: string): Promise<boolean> {
-    const response = await (this.page.request as any)[method.toLowerCase()](endpoint)
+    const verb = method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'
+    const response = await this.page.request[verb](endpoint)
     return response.status() === 403 || response.status() === 404
   }
 }

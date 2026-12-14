@@ -5,15 +5,17 @@
  * (email addresses, phone numbers, passwords, API keys, etc.)
  */
 
+import { asErrorLike } from "@/lib/errors/error-like"
+
 interface LogContext {
-  [key: string]: any
+  [key: string]: unknown
 }
 
 /**
  * Redacts PII from log data
  * Replaces sensitive fields with [REDACTED]
  */
-function sanitizePII(data: any, depth = 0): any {
+function sanitizePII(data: unknown, depth = 0): unknown {
   // Prevent infinite recursion
   if (depth > 10) return "[RECURSIVE]"
 
@@ -36,6 +38,7 @@ function sanitizePII(data: any, depth = 0): any {
 
   // Handle objects
   if (typeof data === "object") {
+    const source = data as Record<string, unknown>
     const sanitized: LogContext = {}
     const piiFields = [
       "email",
@@ -64,14 +67,14 @@ function sanitizePII(data: any, depth = 0): any {
       "drivers_license",
     ]
 
-    for (const key in data) {
+    for (const key in source) {
       const lowerKey = key.toLowerCase()
 
       // Check if key contains PII field names
       if (piiFields.some((field) => lowerKey.includes(field))) {
         sanitized[key] = "[REDACTED]"
       } else {
-        sanitized[key] = sanitizePII(data[key], depth + 1)
+        sanitized[key] = sanitizePII(source[key], depth + 1)
       }
     }
 
@@ -148,15 +151,16 @@ export const logger = {
    * Log error level message
    * Includes stack trace if available
    */
-  error: (message: string, error?: any, context?: LogContext) => {
-    const sanitizedError = error
+  error: (message: string, error?: unknown, context?: LogContext) => {
+    const errorLike = error ? asErrorLike(error) : undefined
+    const sanitizedError = errorLike
       ? {
-        name: error.name,
-        message: error.message,
-        code: error.code,
+        name: errorLike.name,
+        message: errorLike.message,
+        code: errorLike.code,
         // Don't include full stack in production
         ...(process.env.NODE_ENV === "development" && {
-          stack: error.stack,
+          stack: errorLike.stack,
         }),
       }
       : undefined
@@ -165,7 +169,7 @@ export const logger = {
 
     console.error(`[ERROR] ${message}`, {
       ...(sanitizedError && { error: sanitizedError }),
-      ...(sanitizedContext && { context: sanitizedContext }),
+      ...(sanitizedContext !== undefined && { context: sanitizedContext }),
     })
   },
 

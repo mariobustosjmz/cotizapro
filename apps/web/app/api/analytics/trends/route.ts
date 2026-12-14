@@ -81,14 +81,14 @@ export async function GET(request: NextRequest) {
     // ========================================
 
     interface TimeSeriesDataItem {
-      [key: string]: any // Allow any fields, but we only access dateField
+      [key: string]: unknown
     }
 
     function groupByTime(data: TimeSeriesDataItem[], dateField: string) {
       const groups: { [key: string]: number } = {}
 
       data.forEach(item => {
-        const date = new Date(item[dateField])
+        const date = new Date(String(item[dateField]))
         let key: string
 
         if (groupBy === 'day') {
