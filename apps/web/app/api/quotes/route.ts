@@ -4,6 +4,7 @@ import { enforceMonthlyQuoteLimit } from '@/lib/plans/enforce-limits'
 import { priceItemsForOrg, sumSubtotals } from '@/lib/pricing/price-items-for-org'
 import { NextRequest, NextResponse } from 'next/server'
 import { createQuoteSchema } from '@/lib/validations/cotizapro'
+import { clientBelongsToOrg } from '@/lib/quotes/client-ownership'
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
 
 // GET /api/quotes - Listado de cotizaciones con filtros
@@ -125,6 +126,10 @@ export async function POST(request: NextRequest) {
 
     const { items, discount_rate, ...quoteData } = validation.data
 
+    if (!(await clientBelongsToOrg(supabase, quoteData.client_id, profile.organization_id))) {
+      return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 })
+    }
+
     // Partidas configurables se recalculan en servidor; nunca se confía en el precio del cliente
     const priced = await priceItemsForOrg({ supabase, organizationId: profile.organization_id }, items)
     if (!priced.ok) {
@@ -170,7 +175,7 @@ export async function POST(request: NextRequest) {
 
     if (quoteError) {
       console.error('Error al crear cotización:', quoteError)
-      return NextResponse.json({ error: quoteError.message }, { status: 500 })
+      return NextResponse.json({ error: 'Error al crear cotización' }, { status: 500 })
     }
 
     // Insertar items de cotización

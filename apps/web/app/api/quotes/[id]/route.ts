@@ -6,6 +6,7 @@ import { priceItemsForOrg, sumSubtotals } from '@/lib/pricing/price-items-for-or
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
 import { handleApiError, ApiErrors } from '@/lib/error-handler'
 import { logger } from '@/lib/logger'
+import { clientBelongsToOrg } from '@/lib/quotes/client-ownership'
 
 // Valid status transitions for quotes
 const VALID_TRANSITIONS: Record<QuoteStatus, QuoteStatus[]> = {
@@ -146,6 +147,11 @@ export async function PATCH(
     }
 
     const { items, discount_rate, ...updateData } = validation.data
+
+    if (updateData.client_id && !(await clientBelongsToOrg(supabase, updateData.client_id, profile.organization_id))) {
+      logger.warn('Client not found in organization', { clientId: updateData.client_id, orgId: profile.organization_id })
+      return handleApiError(ApiErrors.NOT_FOUND('Client in organization'), 'PATCH /api/quotes/[id]')
+    }
 
     // Validate status transition if status is being updated
     if (updateData.status) {
