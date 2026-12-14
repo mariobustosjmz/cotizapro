@@ -62,7 +62,16 @@ export default async function LoginPage({
         {params.success === 'check-email' && (
           <div className="rounded-md bg-green-50 p-4">
             <p className="text-sm font-medium text-green-800">
-              Cuenta creada. Confirma tu correo y luego inicia sesión para unirte al equipo.
+              {next?.startsWith('/invite/')
+                ? 'Cuenta creada. Confirma tu correo y luego inicia sesión para unirte al equipo.'
+                : 'Cuenta creada. Te enviamos un correo: ábrelo y confirma tu cuenta para continuar.'}
+            </p>
+          </div>
+        )}
+        {params.success === 'email-confirmed' && (
+          <div className="rounded-md bg-green-50 p-4">
+            <p className="text-sm font-medium text-green-800">
+              Correo confirmado. Inicia sesión para continuar.
             </p>
           </div>
         )}

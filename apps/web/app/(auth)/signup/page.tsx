@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { INVITE_TOKEN_PATTERN } from '@/lib/team/invitation-errors'
+import { signupConfirmUrl } from '@/lib/auth/confirm-redirect'
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
   const { invite } = await searchParams
@@ -36,9 +37,9 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       email,
       password,
       options: {
-        data: {
-          full_name: fullName,
-        },
+        // org_name se guarda para prellenar /onboarding cuando la confirmación de correo deja el registro sin sesión.
+        data: token ? { full_name: fullName } : { full_name: fullName, org_name: orgName },
+        emailRedirectTo: signupConfirmUrl(process.env.NEXT_PUBLIC_APP_URL, token ? `/invite/${token}` : '/onboarding'),
       },
     })
 
