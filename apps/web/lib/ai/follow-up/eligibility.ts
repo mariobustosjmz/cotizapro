@@ -15,6 +15,13 @@ export function isFollowUpEligible(status: string, sentAt: string | null, now: D
   return !Number.isNaN(sent) && now.getTime() - sent > FOLLOW_UP_AFTER_DAYS * DAY_MS
 }
 
+/** Pasados estos días la cotización ya no se sugiere en la lista de pendientes (sí se puede abrir y escribir el seguimiento). */
+export const FOLLOW_UP_LIST_MAX_DAYS = 30
+
 export function followUpCutoff(now: Date): string {
   return new Date(now.getTime() - FOLLOW_UP_AFTER_DAYS * DAY_MS).toISOString()
+}
+
+export function followUpWindowStart(now: Date): string {
+  return new Date(now.getTime() - FOLLOW_UP_LIST_MAX_DAYS * DAY_MS).toISOString()
 }

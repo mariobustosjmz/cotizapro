@@ -21,7 +21,7 @@ interface Recorder {
 function recordingDb(result: unknown): Recorder {
   const calls: { method: string; args: unknown[] }[] = []
   const chain: Record<string, unknown> = {}
-  for (const method of ['from', 'select', 'eq', 'in', 'lt', 'order', 'limit']) {
+  for (const method of ['from', 'select', 'eq', 'in', 'lt', 'gte', 'order', 'limit']) {
     chain[method] = vi.fn((...args: unknown[]) => {
       calls.push({ method, args })
       return chain
@@ -75,12 +75,13 @@ describe('datos para el seguimiento', () => {
     expect(await getPendingFollowUps(recordingDb('db-error').db, 'org-1', new Date())).toEqual([])
   })
 
-  it('los pendientes filtran enviadas o vistas con más de 48 h, de la más antigua a la más nueva', async () => {
+  it('los pendientes filtran enviadas o vistas de hace más de 48 h y hasta 30 días, de la más antigua a la más nueva', async () => {
     const now = new Date('2026-10-13T18:00:00Z')
     const { db, calls } = recordingDb([])
     await getPendingFollowUps(db, 'org-1', now)
     expect(calls).toContainEqual({ method: 'in', args: ['status', ['sent', 'viewed']] })
     expect(calls).toContainEqual({ method: 'lt', args: ['sent_at', '2026-10-11T18:00:00.000Z'] })
+    expect(calls).toContainEqual({ method: 'gte', args: ['sent_at', '2026-09-13T18:00:00.000Z'] })
     expect(calls).toContainEqual({ method: 'order', args: ['sent_at', { ascending: true }] })
   })
 

@@ -77,7 +77,8 @@ test.describe('IA: seguimiento de cotizaciones', () => {
 
     const pending = page.getByTestId('follow-up-pending')
     await expect(pending).toContainText('Pendientes de seguimiento')
-    await expect(pending.getByRole('listitem')).toHaveCount(5)
+    await expect(pending.getByText(quote.quote_number)).toBeVisible()
+    expect(await pending.getByRole('listitem').count()).toBeLessThanOrEqual(5)
     await pending.getByText(quote.quote_number).click()
 
     await expect(page.getByTestId('follow-up-card')).toContainText('lleva 20 días sin responder')

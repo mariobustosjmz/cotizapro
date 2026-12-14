@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysSinceSent, followUpCutoff, isFollowUpEligible } from './eligibility'
+import { daysSinceSent, followUpCutoff, followUpWindowStart, isFollowUpEligible } from './eligibility'
 
 const NOW = new Date('2026-10-13T18:00:00Z')
 
@@ -19,5 +19,9 @@ describe('elegibilidad de seguimiento', () => {
 
   it('el corte para la lista es 48 horas antes', () => {
     expect(followUpCutoff(NOW)).toBe('2026-10-11T18:00:00.000Z')
+  })
+
+  it('la lista deja de sugerir cotizaciones enviadas hace más de 30 días', () => {
+    expect(followUpWindowStart(NOW)).toBe('2026-09-13T18:00:00.000Z')
   })
 })
