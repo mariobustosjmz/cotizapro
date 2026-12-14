@@ -334,6 +334,8 @@ BEGIN
   IF p_source IS NULL OR p_source NOT IN ('pack', 'courtesy') THEN RAISE EXCEPTION 'ai_invalid_source' USING ERRCODE = '22023'; END IF;
   IF p_credits IS NULL OR p_credits <= 0 OR p_credits > 100000 THEN RAISE EXCEPTION 'ai_invalid_credits' USING ERRCODE = '22023'; END IF;
   IF char_length(v_reference) > 200 THEN RAISE EXCEPTION 'ai_invalid_reference' USING ERRCODE = '22023'; END IF;
+  -- El índice único de referencias ignora NULL: sin referencia un paquete podría acreditarse dos veces.
+  IF p_source = 'pack' AND v_reference IS NULL THEN RAISE EXCEPTION 'ai_missing_reference' USING ERRCODE = '22023'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.organizations WHERE id = p_org) THEN
     RAISE EXCEPTION 'organization_not_found' USING ERRCODE = 'P0002';
   END IF;

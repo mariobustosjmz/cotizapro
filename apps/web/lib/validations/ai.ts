@@ -8,8 +8,10 @@ export const describeItemSchema = z.object({
 export const REWRITE_MODES = ['polish', 'shorter', 'formal', 'english'] as const
 export const REWRITE_CONTEXTS = ['quote_notes', 'quote_terms', 'review_reply', 'free'] as const
 
+export const REWRITE_INPUT_MAX = 2000
+
 export const rewriteSchema = z.object({
-  text: z.string({ error: 'Escribe el texto' }).trim().min(3, 'Escribe al menos 3 letras').max(2000, 'Máximo 2,000 caracteres'),
+  text: z.string({ error: 'Escribe el texto' }).trim().min(3, 'Escribe al menos 3 letras').max(REWRITE_INPUT_MAX, 'Máximo 2,000 caracteres'),
   mode: z.enum(REWRITE_MODES, { error: 'Elige cómo mejorar el texto' }),
   context: z.enum(REWRITE_CONTEXTS, { error: 'Contexto no válido' }),
 })

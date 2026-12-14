@@ -28,6 +28,7 @@ const RPC_ERRORS: Readonly<Record<string, AiGrantError>> = {
   ai_invalid_source: { status: 400, error: 'Origen no válido' },
   ai_duplicate_reference: { status: 409, error: 'Ese pago ya se acreditó' },
   ai_invalid_reference: { status: 400, error: 'La referencia admite máximo 200 caracteres' },
+  ai_missing_reference: { status: 400, error: 'Escribe la referencia del pago' },
 }
 
 /** Traduce las excepciones de admin_grant_ai_credits y admin_ai_usage (migración 043). */

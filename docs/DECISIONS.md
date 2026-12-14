@@ -108,7 +108,8 @@
 - Reescribir tiene límites de largo por contexto (notas, términos, respuesta a reseña), validados en servidor y en cliente.
 - Las partidas dudosas del borrador de WhatsApp llevan la marca `needs_review` (por ejemplo, m2 sin medidas o producto configurable sin medidas); se muestran con aviso y bloquean el envío hasta que la persona las revisa.
 - Coincidencia ambigua de clientes: si teléfono y nombre apuntan a clientes distintos, o el nombre es de una sola palabra con varias coincidencias, el resultado es `ambiguous` y no se elige cliente.
-- Los paquetes exigen referencia y esta es única por empresa (índice parcial en 043; duplicada responde 409), para que reintentar el alta no duplique créditos.
+- Los paquetes exigen referencia y esta es única por empresa (índice parcial en 043; duplicada responde 409), para que reintentar el alta no duplique créditos. La base también rechaza un paquete sin referencia (`ai_missing_reference`), no solo la API.
+- Si `ai_finish` falla al cobrar un resultado correcto, el error se registra, la reserva expira como fallida y el resultado no se cobra: ante la duda nunca se cobra de más.
 - El helper E2E que reinicia créditos solo funciona contra hosts locales y usa service role únicamente ahí.
 - La IA falsa (`/api/dev/fake-ai/v1`) solo responde en desarrollo o pruebas y con `AI_BASE_URL` apuntando explícitamente a ella; en producción da 404.
 
@@ -116,3 +117,6 @@
 - Los clientes se comparan entre los 500 más recientes de la empresa.
 - Los mensajes de `ai:eval` son sintéticos; deben reemplazarse por mensajes reales anonimizados antes de evaluar el modelo en el servidor.
 - `quotes/new/page.tsx` ya superaba las 400 líneas antes de este trabajo; se extrajeron componentes para que no crezca, pero dividir la página queda fuera de alcance.
+- Una reescritura que pasa del límite del campo se recorta en la última oración o espacio y se cobra; la persona la revisa antes de usarla, pero no ve un aviso de recorte.
+- El contexto de reescritura `free` existe en la API, pero ninguna pantalla lo usa todavía.
+- La guarda de `ai:eval` depende de `NODE_ENV=production`; en el servidor `tsx` suele correr sin esa variable. El script no toca la base, solo usa CPU del Ollama compartido.

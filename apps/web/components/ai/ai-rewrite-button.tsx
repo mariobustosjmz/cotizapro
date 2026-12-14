@@ -4,7 +4,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { useAiText } from '@/hooks/use-ai-text'
 import { REWRITE_MODE_LABELS } from '@/lib/ai/rewrite-labels'
 import { REWRITE_OUTPUT_LIMITS, exceedsRewriteLimit } from '@/lib/ai/rewrite-limits'
-import { REWRITE_MODES, type RewriteContext, type RewriteMode } from '@/lib/validations/ai'
+import { REWRITE_INPUT_MAX, REWRITE_MODES, type RewriteContext, type RewriteMode } from '@/lib/validations/ai'
 import { AiButton } from './ai-button'
 import { IDLE_SUGGESTION, suggestionFor, suggestionReducer } from './describe-suggestion'
 
@@ -17,7 +17,6 @@ interface AiRewriteButtonProps {
   readonly maxChars?: number
 }
 
-const MAX_CHARS = 2000
 const ACTION_BASE = 'cursor-pointer rounded-md border px-2 py-1 text-[11px] font-medium'
 
 export function AiRewriteButton({ text, context, onChange, testId, maxChars = REWRITE_OUTPUT_LIMITS[context] }: AiRewriteButtonProps) {
@@ -27,7 +26,7 @@ export function AiRewriteButton({ text, context, onChange, testId, maxChars = RE
   const requestRef = useRef(0)
   const suggestion = suggestionFor(state, text)
   const stale = state.phase !== 'idle' && suggestion.phase === 'idle'
-  const tooLong = text.length > MAX_CHARS
+  const tooLong = text.length > REWRITE_INPUT_MAX
 
   useEffect(() => {
     if (!stale) return

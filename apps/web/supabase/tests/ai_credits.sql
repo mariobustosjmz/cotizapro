@@ -278,6 +278,12 @@ BEGIN
   v_err := '';
   BEGIN PERFORM admin_grant_ai_credits((SELECT org FROM _fx), 500, 'pack', ' MP-456 '); EXCEPTION WHEN OTHERS THEN v_err := SQLERRM; END;
   INSERT INTO _results VALUES ('the duplicate check ignores surrounding spaces', v_err = 'ai_duplicate_reference', v_err);
+  v_err := '';
+  BEGIN PERFORM admin_grant_ai_credits((SELECT org FROM _fx), 200, 'pack', NULL); EXCEPTION WHEN OTHERS THEN v_err := SQLERRM; END;
+  INSERT INTO _results VALUES ('a pack grant without reference is rejected', v_err = 'ai_missing_reference', v_err);
+  v_err := '';
+  BEGIN PERFORM admin_grant_ai_credits((SELECT org FROM _fx), 200, 'pack', '   '); EXCEPTION WHEN OTHERS THEN v_err := SQLERRM; END;
+  INSERT INTO _results VALUES ('a pack grant with a blank reference is rejected', v_err = 'ai_missing_reference', v_err);
   PERFORM admin_grant_ai_credits((SELECT org FROM _fx), 50, 'courtesy', NULL);
   PERFORM admin_grant_ai_credits((SELECT org FROM _fx), 50, 'courtesy', NULL);
   INSERT INTO _results SELECT 'courtesies without reference can repeat',

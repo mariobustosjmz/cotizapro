@@ -15,15 +15,9 @@ import { AiDescribeButton } from '@/components/ai/ai-describe-button'
 import { DynamicFieldsSection } from '@/components/forms/DynamicFieldsSection'
 import type { CustomFieldValues } from '@/types/custom-fields'
 import { formatAmount } from '@/lib/format/money'
+import type { QuoteFormItem } from '@/types/quote-form'
 
-interface QuoteItem {
-  id?: string
-  description: string
-  quantity: number
-  unit_price: number
-  unit_type: 'fixed' | 'per_hour' | 'per_sqm' | 'per_unit'
-  service_id: string | null
-}
+type QuoteItem = QuoteFormItem & { readonly id?: string }
 
 interface Client {
   id: string

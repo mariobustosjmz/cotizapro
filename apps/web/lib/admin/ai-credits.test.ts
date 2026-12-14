@@ -37,6 +37,7 @@ describe('créditos de IA desde /admin', () => {
     expect(aiGrantError('forbidden')).toEqual({ status: 404, error: 'No encontrado' })
     expect(aiGrantError('ai_invalid_credits')).toEqual({ status: 400, error: 'Cantidad de créditos no válida' })
     expect(aiGrantError('ai_invalid_source')).toEqual({ status: 400, error: 'Origen no válido' })
+    expect(aiGrantError('ai_missing_reference')).toEqual({ status: 400, error: 'Escribe la referencia del pago' })
     expect(aiGrantError('ai_invalid_reference')).toEqual({ status: 400, error: 'La referencia admite máximo 200 caracteres' })
     expect(aiGrantError('ai_duplicate_reference')).toEqual({ status: 409, error: 'Ese pago ya se acreditó' })
     expect(aiGrantError('otro')).toEqual({ status: 500, error: 'No se pudieron agregar los créditos' })
