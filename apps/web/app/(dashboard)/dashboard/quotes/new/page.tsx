@@ -516,7 +516,7 @@ export default function NewQuotePage() {
               </div>
 
               {/* Table Header (desktop) */}
-              <div className="hidden md:grid grid-cols-[1fr_2fr_70px_100px_90px_32px] gap-1.5 px-3 py-1.5 bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+              <div className="hidden md:grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_70px_100px_90px_32px] gap-1.5 px-3 py-1.5 bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                 <div>Servicio</div>
                 <div>Descripci&oacute;n</div>
                 <div className="text-right">Cant.</div>
@@ -532,7 +532,7 @@ export default function NewQuotePage() {
                   return (
                     <div key={index} id={quoteItemElementId(index)} className="group">
                       {/* Desktop row */}
-                      <div className="hidden md:grid grid-cols-[1fr_2fr_70px_100px_90px_32px] gap-1.5 px-3 py-1.5 items-center hover:bg-orange-50/30 dark:hover:bg-orange-900/10 transition-colors">
+                      <div className="hidden md:grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_70px_100px_90px_32px] gap-1.5 px-3 py-1.5 items-center hover:bg-orange-50/30 dark:hover:bg-orange-900/10 transition-colors">
                         {/* Service - with inline search */}
                         <div className="relative">
                           {serviceSearchIndex === index ? (
@@ -607,7 +607,7 @@ export default function NewQuotePage() {
                           type="number"
                           min="0"
                           step="0.01"
-                          value={item.unit_price}
+                          value={item.input ? item.unit_price.toFixed(2) : item.unit_price}
                           onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
                           required
                           readOnly={Boolean(item.input)}
@@ -684,7 +684,7 @@ export default function NewQuotePage() {
                               type="number"
                               min="0"
                               step="0.01"
-                              value={item.unit_price}
+                              value={item.input ? item.unit_price.toFixed(2) : item.unit_price}
                               onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
                               required
                               data-testid={`item-unit-price-${index}`}

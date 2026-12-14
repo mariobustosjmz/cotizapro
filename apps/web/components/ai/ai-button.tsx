@@ -17,7 +17,7 @@ interface AiButtonProps {
 }
 
 const BASE =
-  'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 export function AiButton({ feature, label, busy, disabled = false, onClick, testId, expanded }: AiButtonProps) {
   const credits = AI_FEATURES[feature].credits
