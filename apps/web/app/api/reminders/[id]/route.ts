@@ -4,6 +4,13 @@ import { updateReminderSchema } from '@/lib/validations/cotizapro'
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
 import { clientNoticeFields, type ClientNoticeFields } from '@/lib/reminders/client-notice'
 import { assertWritable } from '@/lib/billing/writable'
+import { firstForeignRef } from '@/lib/tenancy/org-refs'
+
+async function quoteInUserOrg(supabase: Awaited<ReturnType<typeof createServerClient>>, userId: string, quoteId: string): Promise<boolean> {
+  const { data: profile } = await supabase.from('profiles').select('organization_id').eq('id', userId).single()
+  if (!profile) return false
+  return (await firstForeignRef(supabase, profile.organization_id, { related_quote_id: quoteId })) === null
+}
 
 // GET /api/reminders/[id] - Get single reminder
 
@@ -118,6 +125,10 @@ export async function PATCH(
         error: 'Datos inválidos',
         details: validation.error.issues,
       }, { status: 400 })
+    }
+
+    if (validation.data.related_quote_id && !(await quoteInUserOrg(supabase, user.id, validation.data.related_quote_id))) {
+      return NextResponse.json({ error: 'Cotización no encontrada' }, { status: 404 })
     }
 
     // Validate recurrence if being updated

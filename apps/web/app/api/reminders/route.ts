@@ -6,6 +6,7 @@ import { handleApiError, ApiErrors } from '@/lib/error-handler'
 import { logger } from '@/lib/logger'
 import { clientNoticeFields } from '@/lib/reminders/client-notice'
 import { assertWritable } from '@/lib/billing/writable'
+import { firstForeignRef, ORG_REF_RESOURCE } from '@/lib/tenancy/org-refs'
 
 // GET /api/reminders - List reminders with filters
 export async function GET(request: NextRequest) {
@@ -202,17 +203,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Verify client belongs to organization
-    const { data: client } = await supabase
-      .from('clients')
-      .select('id')
-      .eq('id', validation.data.client_id)
-      .eq('organization_id', profile.organization_id)
-      .single()
-
-    if (!client) {
-      logger.warn('Client not found in organization', { clientId: validation.data.client_id, orgId: profile.organization_id })
-      return handleApiError(ApiErrors.NOT_FOUND('Client in organization'), 'POST /api/reminders')
+    const foreignRef = await firstForeignRef(supabase, profile.organization_id, validation.data)
+    if (foreignRef) {
+      logger.warn('Reminder reference outside organization', { field: foreignRef, orgId: profile.organization_id })
+      return handleApiError(ApiErrors.NOT_FOUND(ORG_REF_RESOURCE[foreignRef]), 'POST /api/reminders')
     }
 
     // Insert reminder without join (split queries to avoid RLS issues)
