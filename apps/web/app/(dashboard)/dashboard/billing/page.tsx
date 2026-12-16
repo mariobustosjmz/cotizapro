@@ -1,119 +1,101 @@
 import { redirect } from 'next/navigation'
-import { createServerClient } from '@/lib/supabase/server'
-import { PLANS, PlanId } from '@/lib/stripe/index'
-import {
-  getSubscriptionStatusLabel,
-  calculateTrialDaysRemaining,
-  formatUsageLimit,
-} from '@/lib/stripe/helpers'
-import { BillingClient } from './BillingClient'
 import { CreditCard } from 'lucide-react'
+import { createServerClient } from '@/lib/supabase/server'
+import { PLANS } from '@/lib/plans/catalog'
+import { monthlyCost } from '@/lib/plans/pricing'
+import { planLimitsEnforced } from '@/lib/plans/limits'
+import { isCheckoutConfigured } from '@/lib/stripe/index'
+import { countOrganizationMembers } from '@/lib/billing/member-count'
+import { autoRenewsFromRow, billingState, snapshotFromRow } from '@/lib/billing/expiry'
+import { planStatusLine } from '@/lib/billing/expiry-copy'
+import { billingBadge } from '@/lib/billing/badge'
+import { checkoutEnvFrom, checkoutOptionsFor, hasMercadoPagoLinks } from '@/lib/billing/checkout-option'
+import { BillingSummaryCards } from '@/components/billing/billing-summary-cards'
+import { PlanLimitsTable } from '@/components/billing/plan-limits-table'
+import { AiUsageCard } from '@/components/ai/ai-usage-card'
+import { packLinks } from '@/lib/ai/packs'
+import { getUsageSummary } from '@/lib/ai/usage'
+import { logger } from '@/lib/logger'
+import { BillingClient } from './BillingClient'
 
 export const metadata = {
   title: 'Facturación - CotizaPro',
-  description: 'Gestiona tu suscripción y pagos',
+  description: 'Tu plan, usuarios y pagos',
 }
 
 export default async function BillingPage() {
   const supabase = await createServerClient()
-
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    redirect('/login')
-  }
+  if (!user) redirect('/login')
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('organization_id')
+    .select('organization_id, role')
     .eq('id', user.id)
     .single()
+  if (profileError || !profile) redirect('/login')
 
-  if (profileError || !profile) {
-    redirect('/login')
-  }
+  const [{ data: organization, error: orgError }, activeUsers, aiSummary] = await Promise.all([
+    supabase
+      .from('organizations')
+      .select('id, name, plan, subscription_status, stripe_customer_id, current_period_end, billing_provider')
+      .eq('id', profile.organization_id)
+      .single(),
+    countOrganizationMembers(supabase),
+    getUsageSummary(supabase).catch((error: unknown) => {
+      logger.warn('billing ai summary failed', { reason: error instanceof Error ? error.message : 'unknown' })
+      return null
+    }),
+  ])
+  if (orgError || !organization) redirect('/dashboard')
 
-  const { data: organization, error: orgError } = await supabase
-    .from('organizations')
-    .select('id, name, plan, subscription_status, stripe_customer_id, trial_ends_at')
-    .eq('id', profile.organization_id)
-    .single()
+  const canManage = profile.role === 'owner' || profile.role === 'admin'
 
-  if (orgError || !organization) {
-    redirect('/dashboard')
-  }
-
-  const currentPlan = (organization.plan || 'free') as PlanId
-  const planDetails = PLANS[currentPlan]
-  const subscriptionStatus = organization.subscription_status || 'trialing'
-  const trialDaysRemaining = organization.trial_ends_at
-    ? calculateTrialDaysRemaining(organization.trial_ends_at)
-    : null
+  const snapshot = snapshotFromRow(organization)
+  const state = billingState(snapshot, new Date())
+  const cost = monthlyCost(snapshot.planId, activeUsers ?? 1)
+  const env = checkoutEnvFrom(process.env)
+  const options = checkoutOptionsFor({
+    currentPlan: snapshot.planId,
+    state,
+    activeUsers: cost.activeUsers,
+    stripeEnabled: isCheckoutConfigured(),
+    autoRenews: autoRenewsFromRow(organization),
+    businessName: String(organization.name ?? ''),
+    env,
+  })
 
   return (
     <div className="space-y-4">
-      {/* Header */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex-shrink-0">
           <CreditCard className="w-4 h-4 text-orange-600 dark:text-orange-400" />
         </div>
         <div className="min-w-0">
           <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">Facturación</h2>
-          <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Gestiona tu suscripción y pagos</p>
+          <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Tu plan, usuarios y pagos</p>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase mb-1">Plan Actual</p>
-          <p className="text-xl font-bold text-gray-900 dark:text-white">{planDetails.name}</p>
-          {planDetails.price !== null && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-              {planDetails.price === 0 ? 'Gratis' : `$${planDetails.price}/mes`}
-            </p>
-          )}
-        </div>
+      <BillingSummaryCards
+        planName={PLANS[snapshot.planId].name}
+        statusLine={planStatusLine(state)}
+        badge={billingBadge(state, organization.subscription_status)}
+        cost={cost}
+      />
 
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase mb-1">Estado</p>
-          <div className="mt-1">
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                subscriptionStatus === 'active'
-                  ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-                  : subscriptionStatus === 'trialing'
-                    ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
-                    : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
-              }`}
-            >
-              {getSubscriptionStatusLabel(subscriptionStatus)}
-            </span>
-          </div>
-          {trialDaysRemaining !== null && subscriptionStatus === 'trialing' && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{trialDaysRemaining} días restantes</p>
-          )}
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase mb-1">Limites</p>
-          <div className="space-y-1 text-sm mt-1">
-            <div className="flex justify-between">
-              <span className="text-gray-500 dark:text-gray-400">Proyectos:</span>
-              <span className="font-medium text-gray-900 dark:text-white">{formatUsageLimit(planDetails.limits.projects)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500 dark:text-gray-400">API/dia:</span>
-              <span className="font-medium text-gray-900 dark:text-white">{formatUsageLimit(planDetails.limits.apiCalls)}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AiUsageCard summary={aiSummary} links={packLinks(organization.name?.trim() || 'mi negocio', process.env)} canBuy={canManage} />
 
       <BillingClient
-        currentPlan={currentPlan}
-        organizationId={organization.id}
-        subscriptionStatus={subscriptionStatus}
+        currentPlan={snapshot.planId}
+        activeUsers={cost.activeUsers}
+        options={options}
+        mercadoPagoEnabled={hasMercadoPagoLinks(env)}
+        canManage={canManage}
+        hasBillingAccount={Boolean(organization.stripe_customer_id)}
       />
+
+      <PlanLimitsTable enforced={planLimitsEnforced()} />
     </div>
   )
 }

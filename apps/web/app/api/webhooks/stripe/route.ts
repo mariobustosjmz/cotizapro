@@ -2,14 +2,9 @@ import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { stripe } from '@/lib/stripe/index'
-import { createServerClient } from '@/lib/supabase/server'
-import { getPlanNameByPriceId } from '@/lib/stripe/helpers'
-
-// Map Stripe price IDs to plan names
-function getPlanFromPrice(priceId: string | null): string {
-  if (!priceId) return 'free'
-  return getPlanNameByPriceId(priceId)
-}
+import { createAdminClient } from '@/lib/supabase/admin'
+import { planFromPriceIds } from '@/lib/stripe/helpers'
+import type { StripeChargeObject, StripeInvoiceObject } from '@/lib/billing/stripe-webhook-objects'
 
 export async function POST(req: Request) {
   const body = await req.text()
@@ -38,7 +33,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
-  const supabase = await createServerClient()
+  // Stripe llama sin sesión de usuario: las escrituras de facturación van con service role.
+  const supabase = createAdminClient()
 
   try {
     // Check for duplicate webhook processing using idempotency
@@ -60,9 +56,7 @@ export async function POST(req: Request) {
         const subscription = event.data.object as Stripe.Subscription
         const customerId = subscription.customer as string
 
-        // Get price ID to determine plan
-        const priceId = subscription.items.data[0]?.price.id || null
-        const plan = getPlanFromPrice(priceId)
+        const plan = planFromPriceIds(subscription.items.data.map((item) => item.price.id))
 
         const { error: updateError } = await supabase
           .from('organizations')
@@ -107,7 +101,7 @@ export async function POST(req: Request) {
       }
 
       case 'invoice.paid': {
-        const invoiceObj = event.data.object as Record<string, any>
+        const invoiceObj = event.data.object as unknown as StripeInvoiceObject
         const customerId = invoiceObj.customer as string
 
         // Get organization for metadata
@@ -154,7 +148,7 @@ export async function POST(req: Request) {
       }
 
       case 'invoice.payment_failed': {
-        const invoiceObj = event.data.object as Record<string, any>
+        const invoiceObj = event.data.object as unknown as StripeInvoiceObject
         const customerId = invoiceObj.customer as string
 
         // Update organization subscription status
@@ -202,7 +196,7 @@ export async function POST(req: Request) {
       }
 
       case 'charge.refunded': {
-        const chargeObj = event.data.object as Record<string, any>
+        const chargeObj = event.data.object as unknown as StripeChargeObject
         const customerId = chargeObj.customer as string
 
         // Get organization

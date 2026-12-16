@@ -5,6 +5,8 @@ import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
 import { handleApiError, ApiErrors } from '@/lib/error-handler'
 import { logger } from '@/lib/logger'
 import type { WorkEvent } from '@/lib/validations/cotizapro'
+import { assertWritable } from '@/lib/billing/writable'
+import { firstForeignRef, ORG_REF_RESOURCE } from '@/lib/tenancy/org-refs'
 
 // GET /api/calendar/events/[id] - Get single work event
 export async function GET(
@@ -89,6 +91,9 @@ export async function PATCH(
       return handleApiError(ApiErrors.UNAUTHORIZED(), 'PATCH /api/calendar/events/[id]')
     }
 
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
+
     // Get user's organization
     const { data: profile } = await supabase
       .from('profiles')
@@ -111,6 +116,12 @@ export async function PATCH(
         ApiErrors.VALIDATION_FAILED(`Invalid work event data: ${validation.error.issues.map(e => `${e.path.join('.')}: ${e.code}`).join(', ')}`),
         'PATCH /api/calendar/events/[id] - validation'
       )
+    }
+
+    const foreignRef = await firstForeignRef(supabase, profile.organization_id, validation.data)
+    if (foreignRef) {
+      logger.warn('Work event reference outside organization', { field: foreignRef, orgId: profile.organization_id })
+      return handleApiError(ApiErrors.NOT_FOUND(ORG_REF_RESOURCE[foreignRef]), 'PATCH /api/calendar/events/[id]')
     }
 
     // Update work event (RLS will enforce organization filter)
@@ -168,6 +179,9 @@ export async function DELETE(
       logger.security('DELETE /api/calendar/events/[id] - unauthorized access attempt')
       return handleApiError(ApiErrors.UNAUTHORIZED(), 'DELETE /api/calendar/events/[id]')
     }
+
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
 
     // Get user's organization
     const { data: profile } = await supabase

@@ -2,8 +2,27 @@ import { createServerClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { updateReminderSchema } from '@/lib/validations/cotizapro'
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
+import { clientNoticeFields, type ClientNoticeFields } from '@/lib/reminders/client-notice'
+import { assertWritable } from '@/lib/billing/writable'
+import { firstForeignRef } from '@/lib/tenancy/org-refs'
+
+async function quoteInUserOrg(supabase: Awaited<ReturnType<typeof createServerClient>>, userId: string, quoteId: string): Promise<boolean> {
+  const { data: profile } = await supabase.from('profiles').select('organization_id').eq('id', userId).single()
+  if (!profile) return false
+  return (await firstForeignRef(supabase, profile.organization_id, { related_quote_id: quoteId })) === null
+}
 
 // GET /api/reminders/[id] - Get single reminder
+
+type ServerSupabase = Awaited<ReturnType<typeof createServerClient>>
+
+/** El aviso al cliente depende del tipo final del recordatorio (el enviado o el que ya tiene). */
+async function noticeFieldsFor(supabase: ServerSupabase, id: string, type: string | undefined, notify: boolean): Promise<ClientNoticeFields> {
+  if (type) return clientNoticeFields(type, notify)
+  const { data } = await supabase.from('follow_up_reminders').select('reminder_type').eq('id', id).single()
+  return clientNoticeFields(data?.reminder_type ?? '', notify)
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -94,6 +113,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     }
 
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
+
     // Parse and validate request body
     const body = await request.json()
     const validation = updateReminderSchema.safeParse(body)
@@ -103,6 +125,10 @@ export async function PATCH(
         error: 'Datos inválidos',
         details: validation.error.issues,
       }, { status: 400 })
+    }
+
+    if (validation.data.related_quote_id && !(await quoteInUserOrg(supabase, user.id, validation.data.related_quote_id))) {
+      return NextResponse.json({ error: 'Cotización no encontrada' }, { status: 404 })
     }
 
     // Validate recurrence if being updated
@@ -123,10 +149,14 @@ export async function PATCH(
       }
     }
 
+    const updates = validation.data.auto_send_notification === undefined
+      ? validation.data
+      : { ...validation.data, ...(await noticeFieldsFor(supabase, id, validation.data.reminder_type, validation.data.auto_send_notification)) }
+
     // Update reminder without join (split queries to avoid RLS issues)
     const { data: reminder, error } = await supabase
       .from('follow_up_reminders')
-      .update(validation.data)
+      .update(updates)
       .eq('id', id)
       .select('*')
       .single()
@@ -179,6 +209,9 @@ export async function DELETE(
     if (authError || !user) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     }
+
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
 
     // Delete reminder (RLS will enforce organization filter)
     const { error } = await supabase

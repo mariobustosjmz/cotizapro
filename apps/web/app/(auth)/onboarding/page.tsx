@@ -15,7 +15,7 @@ export default async function OnboardingPage() {
   // Check if profile already exists
   const { data: existingProfile } = await supabase
     .from('profiles')
-    .select('*')
+    .select('id')
     .eq('id', user.id)
     .single()
 
@@ -64,43 +64,44 @@ export default async function OnboardingPage() {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <h2 className="text-3xl font-bold text-gray-900">
-            Complete tu perfil
+            Completa tu perfil
           </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Solo un paso mas para empezar a usar CotizaPro
+            Solo un paso más para empezar a usar CotizaPro
           </p>
         </div>
 
         <form action={completeOnboarding} className="mt-8 space-y-6">
           <div className="space-y-4 rounded-md">
             <div>
-              <Label htmlFor="fullName">Nombre completo</Label>
+              <Label htmlFor="fullName">Nombre completo *</Label>
               <Input
                 id="fullName"
                 name="fullName"
                 type="text"
                 required
                 defaultValue={user.user_metadata?.full_name || ''}
-                placeholder="Juan Perez"
+                placeholder="Juan Pérez"
                 className="mt-1"
               />
             </div>
 
             <div>
-              <Label htmlFor="orgName">Nombre de tu empresa</Label>
+              <Label htmlFor="orgName">Nombre de tu empresa *</Label>
               <Input
                 id="orgName"
                 name="orgName"
                 type="text"
                 required
-                placeholder="HVAC Pro Mexico"
+                defaultValue={typeof user.user_metadata?.org_name === 'string' ? user.user_metadata.org_name : ''}
+                placeholder="Climas del Norte"
                 className="mt-1"
               />
             </div>
           </div>
 
           <Button type="submit" className="w-full">
-            Completar Configuración
+            Completar configuración
           </Button>
         </form>
       </div>

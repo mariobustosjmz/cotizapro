@@ -1,10 +1,10 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://localhost:54321'
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
 
 export class DatabaseHelper {
-  private supabase: any
+  private supabase: SupabaseClient
 
   constructor() {
     if (!SUPABASE_SERVICE_ROLE_KEY) {
@@ -91,7 +91,7 @@ export class DatabaseHelper {
     return data
   }
 
-  async createClient(organizationId: string, clientData: any) {
+  async createClient(organizationId: string, clientData: Readonly<Record<string, unknown>>) {
     const { data, error } = await this.supabase
       .from('clients')
       .insert({
@@ -129,7 +129,7 @@ export class DatabaseHelper {
     return data
   }
 
-  async createQuote(organizationId: string, quoteData: any) {
+  async createQuote(organizationId: string, quoteData: Readonly<Record<string, unknown>>) {
     const { data, error } = await this.supabase
       .from('quotes')
       .insert({

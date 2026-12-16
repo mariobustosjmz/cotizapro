@@ -1,6 +1,10 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { assertWritable } from '@/lib/billing/writable'
+import { enforceMonthlyQuoteLimit } from '@/lib/plans/enforce-limits'
+import { priceItemsForOrg, sumSubtotals } from '@/lib/pricing/price-items-for-org'
 import { NextRequest, NextResponse } from 'next/server'
 import { createQuoteSchema } from '@/lib/validations/cotizapro'
+import { clientBelongsToOrg } from '@/lib/quotes/client-ownership'
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
 
 // GET /api/quotes - Listado de cotizaciones con filtros
@@ -92,6 +96,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     }
 
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
+
     // Obtener organización del usuario
     const { data: profile } = await supabase
       .from('profiles')
@@ -102,6 +109,9 @@ export async function POST(request: NextRequest) {
     if (!profile) {
       return NextResponse.json({ error: 'Perfil no encontrado' }, { status: 404 })
     }
+
+    const overLimit = await enforceMonthlyQuoteLimit(supabase, profile.organization_id)
+    if (overLimit) return overLimit
 
     // Validar datos
     const body = await request.json()
@@ -116,10 +126,16 @@ export async function POST(request: NextRequest) {
 
     const { items, discount_rate, ...quoteData } = validation.data
 
-    // Calcular totales
-    const subtotal = items.reduce((sum, item) => {
-      return sum + (item.quantity * item.unit_price)
-    }, 0)
+    if (!(await clientBelongsToOrg(supabase, quoteData.client_id, profile.organization_id))) {
+      return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 })
+    }
+
+    // Partidas configurables se recalculan en servidor; nunca se confía en el precio del cliente
+    const priced = await priceItemsForOrg({ supabase, organizationId: profile.organization_id }, items)
+    if (!priced.ok) {
+      return NextResponse.json({ error: 'No se pudo calcular una partida', errors: priced.errors }, { status: 422 })
+    }
+    const subtotal = sumSubtotals(priced.value)
 
     const discount_amount = subtotal * (discount_rate / 100)
     const subtotal_after_discount = subtotal - discount_amount
@@ -159,18 +175,13 @@ export async function POST(request: NextRequest) {
 
     if (quoteError) {
       console.error('Error al crear cotización:', quoteError)
-      return NextResponse.json({ error: quoteError.message }, { status: 500 })
+      return NextResponse.json({ error: 'Error al crear cotización' }, { status: 500 })
     }
 
     // Insertar items de cotización
-    const quoteItems = items.map((item, index) => ({
+    const quoteItems = priced.value.map((item, index) => ({
+      ...item,
       quote_id: quote.id,
-      service_id: item.service_id || null,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      unit_type: item.unit_type,
-      subtotal: Number((item.quantity * item.unit_price).toFixed(2)),
       sort_order: index,
     }))
 

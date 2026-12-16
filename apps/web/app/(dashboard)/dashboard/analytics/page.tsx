@@ -5,6 +5,7 @@ import { TrendingUp, Users, FileText, DollarSign, Bell, BarChart3 } from 'lucide
 import { IncomeAnalytics } from '@/components/dashboard/income-analytics'
 import { AnalyticsCharts } from '@/components/dashboard/analytics-charts'
 import Link from 'next/link'
+import { formatAmount } from '@/lib/format/money'
 
 interface AnalyticsData {
   summary: {
@@ -106,7 +107,7 @@ export default async function AnalyticsPage() {
         </div>
         <div className="min-w-0">
           <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">Analíticas</h2>
-          <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Metricas y rendimiento del negocio</p>
+          <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Métricas y rendimiento del negocio</p>
         </div>
       </div>
 
@@ -135,8 +136,8 @@ export default async function AnalyticsPage() {
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Ingresos</span>
             <DollarSign className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" />
           </div>
-          <p className="text-xl font-bold text-green-600 dark:text-green-400">${analytics.revenue.total.toLocaleString('es-MX')}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">${analytics.revenue.this_month.toLocaleString('es-MX')} este mes</p>
+          <p className="text-xl font-bold text-green-600 dark:text-green-400">${formatAmount(analytics.revenue.total)}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">${formatAmount(analytics.revenue.this_month)} este mes</p>
         </Link>
 
         <Link href="/dashboard/reminders" className="block bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-3 hover:border-orange-300 dark:hover:border-orange-700 transition-colors">
@@ -186,7 +187,7 @@ export default async function AnalyticsPage() {
 
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
           <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">Metricas de Cotizaciones</span>
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">Métricas de Cotizaciones</span>
           </div>
           <div className="p-4 space-y-4">
             <div>
@@ -208,7 +209,7 @@ export default async function AnalyticsPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs text-gray-500 dark:text-gray-400">Valor Promedio</span>
                 <span className="text-lg font-bold text-gray-900 dark:text-white">
-                  ${analytics.quotes.avg_quote_value.toLocaleString('es-MX')}
+                  ${formatAmount(analytics.quotes.avg_quote_value)}
                 </span>
               </div>
             </div>
@@ -229,7 +230,7 @@ export default async function AnalyticsPage() {
       <div className="grid gap-3 md:grid-cols-2">
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
           <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">Analisis de Clientes</span>
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">Análisis de Clientes</span>
           </div>
           <div className="p-4 space-y-3">
             <div className="grid grid-cols-2 gap-2">
@@ -287,7 +288,7 @@ export default async function AnalyticsPage() {
 
             <div className="pt-3 border-t border-gray-100 dark:border-gray-700">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs text-gray-500 dark:text-gray-400">Proximos 7 dias</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">Próximos 7 días</span>
                 <span className="text-lg font-bold text-blue-600 dark:text-blue-400">
                   {analytics.reminders.due_next_7_days}
                 </span>
@@ -300,14 +301,14 @@ export default async function AnalyticsPage() {
       {/* Revenue */}
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
         <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-          <span className="text-sm font-semibold text-gray-900 dark:text-white">Analisis de Ingresos</span>
+          <span className="text-sm font-semibold text-gray-900 dark:text-white">Análisis de Ingresos</span>
         </div>
         <div className="p-4">
           <div className="grid gap-3 md:grid-cols-3">
             <div className="p-4 bg-gradient-to-br from-green-50 dark:from-green-900/20 to-green-100 dark:to-green-900/10 rounded-lg">
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Ingresos Totales</p>
               <p className="text-xl font-bold text-green-700 dark:text-green-400">
-                ${analytics.revenue.total.toLocaleString('es-MX')}
+                ${formatAmount(analytics.revenue.total)}
               </p>
               <div className="flex items-center mt-1 text-green-600 dark:text-green-400">
                 <TrendingUp className="w-3.5 h-3.5 mr-1" />
@@ -318,7 +319,7 @@ export default async function AnalyticsPage() {
             <div className="p-4 bg-gradient-to-br from-orange-50 dark:from-orange-900/20 to-orange-100 dark:to-orange-900/10 rounded-lg">
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Este Mes</p>
               <p className="text-xl font-bold text-orange-700 dark:text-orange-400">
-                ${analytics.revenue.this_month.toLocaleString('es-MX')}
+                ${formatAmount(analytics.revenue.this_month)}
               </p>
               <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">Ingresos del mes actual</p>
             </div>
@@ -326,7 +327,7 @@ export default async function AnalyticsPage() {
             <div className="p-4 bg-gradient-to-br from-purple-50 dark:from-purple-900/20 to-purple-100 dark:to-purple-900/10 rounded-lg">
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Valor Promedio</p>
               <p className="text-xl font-bold text-purple-700 dark:text-purple-400">
-                ${analytics.quotes.avg_quote_value.toLocaleString('es-MX')}
+                ${formatAmount(analytics.quotes.avg_quote_value)}
               </p>
               <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">Por cotización</p>
             </div>

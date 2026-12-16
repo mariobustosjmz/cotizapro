@@ -8,10 +8,12 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Plus, Trash2, FileDown } from 'lucide-react'
 import type { QuotePayment, PaymentType, PaymentMethod } from '@/lib/validations/cotizapro'
+import { formatAmount } from '@/lib/format/money'
 
 interface PaymentSectionProps {
-  quoteId: string
-  quoteTotal: number
+  readonly quoteId: string
+  readonly quoteTotal: number
+  readonly isCollected?: boolean
 }
 
 const paymentTypeLabels: Record<PaymentType, string> = {
@@ -27,7 +29,7 @@ const paymentMethodLabels: Record<PaymentMethod, string> = {
   otro: 'Otro',
 }
 
-export function PaymentSection({ quoteId, quoteTotal }: PaymentSectionProps) {
+export function PaymentSection({ quoteId, quoteTotal, isCollected = false }: PaymentSectionProps) {
   const [payments, setPayments] = useState<QuotePayment[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -147,7 +149,7 @@ export function PaymentSection({ quoteId, quoteTotal }: PaymentSectionProps) {
           <div className="flex justify-between text-sm">
             <span className="text-gray-600 dark:text-gray-400">Pagado</span>
             <span className="font-semibold dark:text-white">
-              ${Number(totalPaid).toLocaleString('es-MX')} / ${Number(quoteTotal).toLocaleString('es-MX')}
+              ${formatAmount(totalPaid)} / ${formatAmount(quoteTotal)}
             </span>
           </div>
           <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
@@ -167,7 +169,9 @@ export function PaymentSection({ quoteId, quoteTotal }: PaymentSectionProps) {
         {isFullyPaid && (
           <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900 text-green-700 dark:text-green-400 px-4 py-3 rounded">
             <p className="font-medium">Cotización pagada completamente</p>
-            <p className="text-sm mt-1">Considera cambiar el estado a "Cobrado" cuando el cliente confirme el pago.</p>
+            {!isCollected && (
+              <p className="text-sm mt-1">Considera cambiar el estado a “Cobrado” cuando el cliente confirme el pago.</p>
+            )}
           </div>
         )}
 
@@ -210,7 +214,7 @@ export function PaymentSection({ quoteId, quoteTotal }: PaymentSectionProps) {
                       {paymentMethodLabels[payment.payment_method]}
                     </td>
                     <td className="text-right py-3 px-3 font-semibold text-gray-900 dark:text-white">
-                      ${Number(payment.amount).toLocaleString('es-MX')}
+                      ${formatAmount(payment.amount)}
                     </td>
                     <td className="py-3 px-3 text-gray-600 dark:text-gray-400">
                       {payment.received_by ? payment.received_by.slice(-8) : '—'}

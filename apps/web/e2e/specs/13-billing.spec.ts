@@ -30,14 +30,19 @@ test.describe('Billing', () => {
 
   test('Billing page shows upgrade/manage button', async ({ page }) => {
     await page.goto('/dashboard/billing', { waitUntil: 'domcontentloaded' })
-    const cta = page.locator('button, a').filter({ hasText: /upgrade|mejorar|manage|gestionar|subscribe|suscrib|portal/i }).first()
-    await expect(cta).toBeVisible({ timeout: 10000 })
+    // Cobro semi-manual (D2): cada plan muestra su acción; sin ligas de Mercado Pago queda en "Próximamente".
+    await expect(page.getByRole('button', { name: 'Plan actual' })).toBeVisible({ timeout: 10000 })
+    const otherPlanCta = page
+      .locator('button, a')
+      .filter({ hasText: /contratar con mercado pago|renovar con mercado pago|elegir plan|pedir mi liga|próximamente/i })
+      .first()
+    await expect(otherPlanCta).toBeVisible({ timeout: 10000 })
   })
 
   test('Billing page has plan comparison or feature list', async ({ page }) => {
     await page.goto('/dashboard/billing', { waitUntil: 'domcontentloaded' })
     // Plans or pricing cards
-    const featureContent = page.locator('text=/starter|pro|enterprise|profesional/i').first()
+    const featureContent = page.getByTestId('plan-card-pro')
     await expect(featureContent).toBeVisible({ timeout: 10000 })
   })
 

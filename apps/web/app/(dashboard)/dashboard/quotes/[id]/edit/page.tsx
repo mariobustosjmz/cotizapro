@@ -1,27 +1,23 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, use } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { QuoteNotesTerms } from '@/components/quotes/quote-notes-terms'
 import {
-  ArrowLeft, Plus, Trash2, ChevronDown, FileText, Zap,
+  ArrowLeft, Plus, Trash2, FileText,
   User, Percent, Calendar, Search, Check, GripVertical, Loader2
 } from 'lucide-react'
 import Link from 'next/link'
+import { AiDescribeButton } from '@/components/ai/ai-describe-button'
 import { DynamicFieldsSection } from '@/components/forms/DynamicFieldsSection'
 import type { CustomFieldValues } from '@/types/custom-fields'
+import { formatAmount } from '@/lib/format/money'
+import type { QuoteFormItem } from '@/types/quote-form'
 
-interface QuoteItem {
-  id?: string
-  description: string
-  quantity: number
-  unit_price: number
-  unit_type: 'fixed' | 'per_hour' | 'per_sqm' | 'per_unit'
-  service_id: string | null
-}
+type QuoteItem = QuoteFormItem & { readonly id?: string }
 
 interface Client {
   id: string
@@ -55,6 +51,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
   const [error, setError] = useState('')
   const [clients, setClients] = useState<Client[]>([])
   const [services, setServices] = useState<Service[]>([])
+  const serviceNames = useMemo(() => new Map(services.map(s => [s.id, s.name])), [services])
   const [selectedClientId, setSelectedClientId] = useState<string>('')
   const [items, setItems] = useState<QuoteItem[]>([
     { description: '', quantity: 1, unit_price: 0, unit_type: 'per_unit', service_id: null }
@@ -64,7 +61,6 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
   const [validUntil, setValidUntil] = useState('')
   const [notes, setNotes] = useState('')
   const [terms, setTerms] = useState('')
-  const [showExtras, setShowExtras] = useState(false)
   const [clientSearch, setClientSearch] = useState('')
   const [showClientDropdown, setShowClientDropdown] = useState(false)
   const [serviceSearchIndex, setServiceSearchIndex] = useState<number | null>(null)
@@ -84,7 +80,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
         ])
 
         if (!quoteRes.ok) {
-          setError('Cotizacion no encontrada')
+          setError('Cotización no encontrada')
           setDataLoading(false)
           return
         }
@@ -111,10 +107,6 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
         setTerms(quote.terms_and_conditions || '')
         setValidUntil(quote.valid_until ? quote.valid_until.split('T')[0] : '')
         setCustomFields(quote.custom_fields || {})
-
-        if (quote.notes || quote.terms_and_conditions) {
-          setShowExtras(true)
-        }
 
         const client = clientsList.find((c: Client) => c.id === quote.client_id)
         if (client) {
@@ -168,15 +160,11 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
   }, [])
 
   function removeItem(index: number) {
-    if (items.length > 1) {
-      setItems(items.filter((_, i) => i !== index))
-    }
+    setItems(prev => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev))
   }
 
   function updateItem(index: number, field: keyof QuoteItem, value: string | number) {
-    const newItems = [...items]
-    newItems[index] = { ...newItems[index], [field]: value }
-    setItems(newItems)
+    setItems(prev => prev.map((it, i) => (i === index ? { ...it, [field]: value } : it)))
   }
 
   function selectService(index: number, serviceId: string) {
@@ -253,7 +241,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
     }
 
     if (data.items.length === 0) {
-      setError('Agrega al menos un item a la cotizacion')
+      setError('Agrega al menos un item a la cotización')
       setLoading(false)
       return
     }
@@ -267,14 +255,14 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
 
       if (!response.ok) {
         const errorData = await response.json()
-        throw new Error(errorData.error || 'Error al actualizar cotizacion')
+        throw new Error(errorData.error || 'Error al actualizar cotización')
       }
 
-      toast({ message: 'Cotizacion actualizada exitosamente', variant: 'success' })
+      toast({ message: 'Cotización actualizada exitosamente', variant: 'success' })
       router.push(`/dashboard/quotes/${id}`)
       router.refresh()
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Error al actualizar cotizacion'
+      const errorMsg = err instanceof Error ? err.message : 'Error al actualizar cotización'
       setError(errorMsg)
       toast({ message: errorMsg, variant: 'error' })
     } finally {
@@ -420,7 +408,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
               {/* Table Header (desktop) */}
               <div className="hidden md:grid grid-cols-[1fr_2fr_70px_100px_90px_32px] gap-1.5 px-3 py-1.5 bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                 <div>Servicio</div>
-                <div>Descripcion</div>
+                <div>Descripción</div>
                 <div className="text-right">Cant.</div>
                 <div className="text-right">P. Unit.</div>
                 <div className="text-right">Subtotal</div>
@@ -464,7 +452,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                                       className="w-full px-2 py-1.5 text-left hover:bg-orange-50 dark:hover:bg-orange-900/20 cursor-pointer"
                                     >
                                       <p className="text-sm text-gray-900 dark:text-white truncate">{service.name}</p>
-                                      <p className="text-[10px] text-gray-400 dark:text-gray-500">${Number(service.unit_price).toLocaleString('es-MX')} / {UNIT_TYPE_LABELS[service.unit_type] || service.unit_type}</p>
+                                      <p className="text-[10px] text-gray-400 dark:text-gray-500">${formatAmount(service.unit_price)} / {UNIT_TYPE_LABELS[service.unit_type] || service.unit_type}</p>
                                     </button>
                                   ))}
                                 </div>
@@ -484,13 +472,17 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                           )}
                         </div>
 
-                        <input
-                          value={item.description}
-                          onChange={(e) => updateItem(index, 'description', e.target.value)}
-                          required
-                          placeholder="Descripcion del item..."
-                          className="w-full px-2 py-1.5 bg-transparent dark:text-white border border-transparent hover:border-gray-200 dark:hover:border-gray-600 rounded text-sm focus:outline-none focus:ring-1 focus:ring-orange-400 focus:border-orange-400 transition-all"
-                        />
+                        <div className="min-w-0 space-y-1">
+                          <input
+                            value={item.description}
+                            onChange={(e) => updateItem(index, 'description', e.target.value)}
+                            required
+                            placeholder="Descripción del item..."
+                            data-testid={`item-description-${index}`}
+                            className="w-full px-2 py-1.5 bg-transparent dark:text-white border border-transparent hover:border-gray-200 dark:hover:border-gray-600 rounded text-sm focus:outline-none focus:ring-1 focus:ring-orange-400 focus:border-orange-400 transition-all"
+                          />
+                          <AiDescribeButton description={item.description} serviceName={serviceNames.get(item.service_id ?? '') ?? null} onChange={(text) => updateItem(index, 'description', text)} testId={`ai-describe-${index}`} />
+                        </div>
                         <input
                           type="number"
                           min="0.01"
@@ -510,7 +502,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                           className="w-full px-2 py-1.5 bg-transparent dark:text-white border border-transparent hover:border-gray-200 dark:hover:border-gray-600 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-orange-400 focus:border-orange-400 transition-all tabular-nums"
                         />
                         <div className="text-sm font-medium text-right tabular-nums text-gray-700 dark:text-gray-300">
-                          ${lineTotal.toLocaleString('es-MX')}
+                          ${formatAmount(lineTotal)}
                         </div>
                         <button
                           type="button"
@@ -546,7 +538,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                           <option value="">Servicio libre</option>
                           {services.map(service => (
                             <option key={service.id} value={service.id}>
-                              {service.name} - ${Number(service.unit_price).toLocaleString('es-MX')}
+                              {service.name} - ${formatAmount(service.unit_price)}
                             </option>
                           ))}
                         </select>
@@ -554,9 +546,10 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                           value={item.description}
                           onChange={(e) => updateItem(index, 'description', e.target.value)}
                           required
-                          placeholder="Descripcion"
+                          placeholder="Descripción"
                           className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 dark:text-white border border-gray-200 dark:border-gray-700 rounded-lg text-sm"
                         />
+                        <AiDescribeButton description={item.description} serviceName={serviceNames.get(item.service_id ?? '') ?? null} onChange={(text) => updateItem(index, 'description', text)} testId={`ai-describe-m-${index}`} />
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <label className="text-[10px] text-gray-400 dark:text-gray-500 mb-0.5 block">Cantidad</label>
@@ -584,7 +577,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                           </div>
                         </div>
                         <div className="text-right text-sm font-semibold tabular-nums text-gray-700 dark:text-gray-300">
-                          ${lineTotal.toLocaleString('es-MX')}
+                          ${formatAmount(lineTotal)}
                         </div>
                       </div>
                     </div>
@@ -605,50 +598,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
               </div>
             </div>
 
-            {/* Notes & Terms - collapsible */}
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setShowExtras(!showExtras)}
-                className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Zap className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" />
-                  <span className="font-semibold text-gray-900 dark:text-white text-sm">Notas y Terminos</span>
-                  {(notes || terms) && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
-                  )}
-                </div>
-                <ChevronDown className={`w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform duration-200 ${showExtras ? 'rotate-180' : ''}`} />
-              </button>
-              {showExtras && (
-                <div className="px-4 pb-3 space-y-3 border-t border-gray-100 dark:border-gray-700 pt-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                      Notas
-                    </label>
-                    <Textarea
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      rows={2}
-                      placeholder="Información adicional..."
-                      className="text-sm resize-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                      Terminos y Condiciones
-                    </label>
-                    <Textarea
-                      value={terms}
-                      onChange={(e) => setTerms(e.target.value)}
-                      rows={2}
-                      className="text-sm resize-none"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+            <QuoteNotesTerms notes={notes} terms={terms} onNotesChange={setNotes} onTermsChange={setTerms} autoOpen={Boolean(notes || terms)} />
 
             {/* Custom Fields */}
             <DynamicFieldsSection
@@ -690,22 +640,22 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500 dark:text-gray-400">Subtotal</span>
-                      <span className="tabular-nums text-gray-700 dark:text-gray-300">${subtotal.toLocaleString('es-MX')}</span>
+                      <span className="tabular-nums text-gray-700 dark:text-gray-300">${formatAmount(subtotal)}</span>
                     </div>
                     {discount > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500 dark:text-gray-400">Descuento ({discountRate}%)</span>
-                        <span className="tabular-nums text-green-600 dark:text-green-400">-${discount.toLocaleString('es-MX')}</span>
+                        <span className="tabular-nums text-green-600 dark:text-green-400">-${formatAmount(discount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500 dark:text-gray-400">IVA (16%)</span>
-                      <span className="tabular-nums text-gray-700 dark:text-gray-300">${tax.toLocaleString('es-MX')}</span>
+                      <span className="tabular-nums text-gray-700 dark:text-gray-300">${formatAmount(tax)}</span>
                     </div>
                     <div className="flex justify-between pt-2.5 border-t border-gray-200 dark:border-gray-700">
                       <span className="font-bold text-gray-900 dark:text-white">Total</span>
                       <span className="font-bold text-lg tabular-nums text-orange-600 dark:text-orange-400">
-                        ${total.toLocaleString('es-MX')}
+                        ${formatAmount(total)}
                       </span>
                     </div>
                   </div>
@@ -785,7 +735,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
             </div>
             <div className="text-right">
               <p className="text-[10px] text-gray-400 dark:text-gray-500">Total</p>
-              <p className="text-base font-bold tabular-nums text-orange-600 dark:text-orange-400">${total.toLocaleString('es-MX')}</p>
+              <p className="text-base font-bold tabular-nums text-orange-600 dark:text-orange-400">${formatAmount(total)}</p>
             </div>
           </div>
           <Button
@@ -793,7 +743,7 @@ export default function EditQuotePage({ params }: { params: Promise<{ id: string
             disabled={loading || !hasClient || !hasItems}
             className="w-full h-10 font-semibold cursor-pointer"
           >
-            {loading ? 'Guardando...' : `Guardar ($${total.toLocaleString('es-MX')})`}
+            {loading ? 'Guardando...' : `Guardar ($${formatAmount(total)})`}
           </Button>
         </div>
 

@@ -1,4 +1,5 @@
 import twilio from 'twilio'
+import { asErrorLike } from '@/lib/errors/error-like'
 
 // Lazy initialization to prevent build-time errors
 let twilioClient: ReturnType<typeof twilio> | null = null
@@ -72,11 +73,11 @@ export async function sendWhatsAppMessage({
       messageId: result.sid,
       status: result.status,
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('WhatsApp send error:', error)
     return {
       success: false,
-      error: error.message,
+      error: asErrorLike(error).message,
     }
   }
 }
@@ -90,11 +91,11 @@ export async function getMessageStatus(messageSid: string) {
       errorCode: message.errorCode,
       errorMessage: message.errorMessage,
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error fetching message status:', error)
     return {
       status: 'unknown',
-      error: error.message,
+      error: asErrorLike(error).message,
     }
   }
 }

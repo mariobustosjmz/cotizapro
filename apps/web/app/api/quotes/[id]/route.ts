@@ -1,9 +1,12 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { assertWritable } from '@/lib/billing/writable'
 import { NextRequest, NextResponse } from 'next/server'
 import { updateQuoteSchema, type QuoteStatus } from '@/lib/validations/cotizapro'
+import { priceItemsForOrg, sumSubtotals } from '@/lib/pricing/price-items-for-org'
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
 import { handleApiError, ApiErrors } from '@/lib/error-handler'
 import { logger } from '@/lib/logger'
+import { clientBelongsToOrg } from '@/lib/quotes/client-ownership'
 
 // Valid status transitions for quotes
 const VALID_TRANSITIONS: Record<QuoteStatus, QuoteStatus[]> = {
@@ -104,6 +107,9 @@ export async function PATCH(
       return handleApiError(ApiErrors.UNAUTHORIZED(), 'PATCH /api/quotes/[id]')
     }
 
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
+
     // Get user's organization
     const { data: profile } = await supabase
       .from('profiles')
@@ -142,6 +148,11 @@ export async function PATCH(
 
     const { items, discount_rate, ...updateData } = validation.data
 
+    if (updateData.client_id && !(await clientBelongsToOrg(supabase, updateData.client_id, profile.organization_id))) {
+      logger.warn('Client not found in organization', { clientId: updateData.client_id, orgId: profile.organization_id })
+      return handleApiError(ApiErrors.NOT_FOUND('Client in organization'), 'PATCH /api/quotes/[id]')
+    }
+
     // Validate status transition if status is being updated
     if (updateData.status) {
       const { data: currentQuote } = await supabase
@@ -175,9 +186,11 @@ export async function PATCH(
 
     // Si se actualizan items, recalcular totales
     if (items) {
-      const subtotal = items.reduce((sum, item) => {
-        return sum + (item.quantity * item.unit_price)
-      }, 0)
+      const priced = await priceItemsForOrg({ supabase, organizationId: profile.organization_id }, items)
+      if (!priced.ok) {
+        return NextResponse.json({ error: 'No se pudo calcular una partida', errors: priced.errors }, { status: 422 })
+      }
+      const subtotal = sumSubtotals(priced.value)
 
       const discountRate = discount_rate ?? 0
       const discount_amount = subtotal * (discountRate / 100)
@@ -212,14 +225,9 @@ export async function PATCH(
       logger.database('DELETE', 'quote_items', { quoteId: id })
       await supabase.from('quote_items').delete().eq('quote_id', id)
 
-      const quoteItems = items.map((item, index) => ({
+      const quoteItems = priced.value.map((item, index) => ({
+        ...item,
         quote_id: id,
-        service_id: item.service_id || null,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        unit_type: item.unit_type,
-        subtotal: Number((item.quantity * item.unit_price).toFixed(2)),
         sort_order: index,
       }))
 
@@ -305,6 +313,9 @@ export async function DELETE(
       logger.security('DELETE /api/quotes/[id] - unauthorized access attempt', { quoteId: id })
       return handleApiError(ApiErrors.UNAUTHORIZED(), 'DELETE /api/quotes/[id]')
     }
+
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
 
     // Get user's organization
     const { data: profile } = await supabase

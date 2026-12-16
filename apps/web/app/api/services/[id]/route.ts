@@ -2,6 +2,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { updateServiceSchema } from '@/lib/validations/cotizapro'
 import { defaultApiLimiter, applyRateLimit } from '@/lib/rate-limit'
+import { assertWritable } from '@/lib/billing/writable'
 
 // GET /api/services/[id] - Obtener servicio individual
 export async function GET(
@@ -25,7 +26,7 @@ export async function GET(
 
     const { data: service, error } = await supabase
       .from('service_catalog')
-      .select('id, name, description, category, unit_price, unit_type, is_active, created_at, organization_id')
+      .select('id, name, description, category, unit_price, unit_type, is_active, created_at, organization_id, pricing_blocks')
       .eq('id', id)
       .single()
 
@@ -73,6 +74,9 @@ export async function PATCH(
       }, { status: 403 })
     }
 
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
+
     // Validar datos
     const body = await request.json()
     const validation = updateServiceSchema.safeParse(body)
@@ -89,7 +93,7 @@ export async function PATCH(
       .from('service_catalog')
       .update(validation.data)
       .eq('id', id)
-      .select('id, name, description, category, unit_price, unit_type, is_active, created_at, organization_id')
+      .select('id, name, description, category, unit_price, unit_type, is_active, created_at, organization_id, pricing_blocks')
       .single()
 
     if (error) {
@@ -136,6 +140,9 @@ export async function DELETE(
         error: 'Permisos insuficientes. Solo administradores pueden eliminar servicios.'
       }, { status: 403 })
     }
+
+    const blocked = await assertWritable(supabase)
+    if (blocked) return blocked
 
     // Eliminar servicio
     const { error } = await supabase
