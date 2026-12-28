@@ -1,3 +1,9 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# Una sola versión en todo el monorepo: los paquetes internos piden next y react como peer.
+overrides:
+  next: 16.5.2
+  react: 19.2.9
+  react-dom: 19.2.9
